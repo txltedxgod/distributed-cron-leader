@@ -24,3 +24,6 @@ filterwarnings = [
     "ignore::pytest.PytestRemovedIn10Warning",
     "ignore::DeprecationWarning",
 ]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cron"]

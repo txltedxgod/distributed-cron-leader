@@ -1,5 +1,6 @@
-from cron.api import app
 from fastapi.testclient import TestClient
+
+from cron.api import app
 
 client = TestClient(app)
 
