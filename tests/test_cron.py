@@ -1,8 +1,6 @@
-import time
-import pytest
+from cron.election import InMemoryLeaseBackend, LeaderElectionCoordinator
 from cron.leader import DistributedScheduler
 from cron.scheduler import ExecutionStatus, parse_next_run
-from cron.election import LeaderElectionCoordinator, InMemoryLeaseBackend, NodeRole
 
 
 def test_scheduler():

@@ -1,6 +1,6 @@
-import pytest
 from fastapi.testclient import TestClient
-from cron.api import app, sched, coordinator
+
+from cron.api import app
 
 client = TestClient(app)
 

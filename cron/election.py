@@ -4,11 +4,10 @@ Implements atomic lease acquisition, heartbeat renewal, and monotonically increa
 fencing tokens for split-brain prevention.
 """
 
-from dataclasses import dataclass
-from enum import Enum
 import threading
 import time
-from typing import Dict, Optional, Tuple
+from dataclasses import dataclass
+from enum import Enum
 
 
 class NodeRole(str, Enum):
@@ -38,11 +37,11 @@ class InMemoryLeaseBackend:
     """
 
     def __init__(self):
-        self._leases: Dict[str, LeaseRecord] = {}
+        self._leases: dict[str, LeaseRecord] = {}
         self._lock = threading.Lock()
         self._global_fencing_counter = 1000
 
-    def get_lease(self, key: str) -> Optional[LeaseRecord]:
+    def get_lease(self, key: str) -> LeaseRecord | None:
         with self._lock:
             lease = self._leases.get(key)
             if lease and lease.is_expired:
@@ -52,7 +51,7 @@ class InMemoryLeaseBackend:
 
     def try_acquire(
         self, key: str, candidate_id: str, ttl_seconds: float, term: int
-    ) -> Tuple[bool, LeaseRecord]:
+    ) -> tuple[bool, LeaseRecord]:
         """
         Atomically attempt to acquire the leader lease if vacant or expired.
         Returns (True, new_lease) if acquired, (False, current_lease) otherwise.
@@ -76,7 +75,7 @@ class InMemoryLeaseBackend:
 
     def try_renew(
         self, key: str, leader_id: str, ttl_seconds: float, expected_token: int
-    ) -> Tuple[bool, Optional[LeaseRecord]]:
+    ) -> tuple[bool, LeaseRecord | None]:
         """
         Renew an active lease. Requires matching leader_id and fencing_token.
         """
@@ -121,7 +120,7 @@ class LeaderElectionCoordinator:
         node_id: str,
         lease_key: str = "cron_scheduler_leader",
         lease_ttl_seconds: float = 5.0,
-        backend: Optional[InMemoryLeaseBackend] = None,
+        backend: InMemoryLeaseBackend | None = None,
     ):
         self.node_id = node_id
         self.lease_key = lease_key
@@ -130,7 +129,7 @@ class LeaderElectionCoordinator:
 
         self._role = NodeRole.FOLLOWER
         self._term = 1
-        self._current_lease: Optional[LeaseRecord] = None
+        self._current_lease: LeaseRecord | None = None
         self._lock = threading.Lock()
 
     @property
@@ -149,12 +148,12 @@ class LeaderElectionCoordinator:
             return self._term
 
     @property
-    def fencing_token(self) -> Optional[int]:
+    def fencing_token(self) -> int | None:
         with self._lock:
             return self._current_lease.fencing_token if self._current_lease else None
 
     @property
-    def active_leader_id(self) -> Optional[str]:
+    def active_leader_id(self) -> str | None:
         lease = self.backend.get_lease(self.lease_key)
         return lease.leader_id if lease and not lease.is_expired else None
 

@@ -4,12 +4,13 @@ Supports 5-field cron parsing, interval macros, idempotent execution slots,
 and fencing token validation.
 """
 
-from dataclasses import dataclass, field
-from enum import Enum
 import re
 import time
-from typing import Any, Callable, Dict, List, Optional
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any
 
 from cron.election import LeaderElectionCoordinator, NodeRole
 
@@ -29,11 +30,11 @@ class JobExecutionLog:
     finished_at: float
     duration_ms: float
     leader_id: str
-    fencing_token: Optional[int]
+    fencing_token: int | None
     status: ExecutionStatus
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "run_id": self.run_id,
             "job_name": self.job_name,
@@ -47,7 +48,7 @@ class JobExecutionLog:
         }
 
 
-def parse_next_run(cron_expr: str, base_time: Optional[float] = None) -> float:
+def parse_next_run(cron_expr: str, base_time: float | None = None) -> float:
     """
     Computes the timestamp of the next run from cron_expr or interval macro.
     Supports:
@@ -102,7 +103,7 @@ class DistributedScheduler:
     def __init__(
         self,
         node_id: str,
-        coordinator: Optional[LeaderElectionCoordinator] = None,
+        coordinator: LeaderElectionCoordinator | None = None,
     ):
         self.node_id = node_id
         self.coordinator = coordinator or LeaderElectionCoordinator(node_id=node_id)
@@ -110,18 +111,17 @@ class DistributedScheduler:
         self._coordinator_managed = coordinator is not None
 
         # Backwards compatible state
-        self.jobs: Dict[str, Dict[str, Any]] = {}
+        self.jobs: dict[str, dict[str, Any]] = {}
         self._executed_slots: set[str] = set()
-        self._history: List[JobExecutionLog] = []
-        self._handlers: Dict[str, Callable[[], Any]] = {}
+        self._history: list[JobExecutionLog] = []
+        self._handlers: dict[str, Callable[[], Any]] = {}
 
     @property
     def is_leader(self) -> bool:
         """Dynamic leader status check backed by the election coordinator."""
-        if not self._coordinator_managed:
+        if not self._coordinator_managed and self.coordinator.role == NodeRole.FOLLOWER:
             # Standalone mode: auto-ticks to leader if no external coordinator provided
-            if self.coordinator.role == NodeRole.FOLLOWER:
-                self.coordinator.tick()
+            self.coordinator.tick()
         return self.coordinator.is_leader
 
     @is_leader.setter
@@ -136,10 +136,10 @@ class DistributedScheduler:
         self,
         name: str,
         cron_expr: str,
-        handler: Optional[Callable[[], Any]] = None,
+        handler: Callable[[], Any] | None = None,
         timeout_sec: float = 30.0,
         retry_limit: int = 3,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Register a scheduled job. Backward-compatible return structure.
         """
@@ -167,7 +167,7 @@ class DistributedScheduler:
             "assigned_leader": self.node_id,
         }
 
-    def execute_job(self, name: str, force: bool = False) -> Dict[str, Any]:
+    def execute_job(self, name: str, force: bool = False) -> dict[str, Any]:
         """
         Execute a scheduled job ensuring exactly-once execution via fencing token
         and slot deduplication.
@@ -210,7 +210,7 @@ class DistributedScheduler:
             job_info["total_runs"] += 1
             job_info["last_run"] = start_time
             job_info["next_run"] = parse_next_run(job_info["cron"], start_time)
-        except Exception as ex:
+        except Exception as ex:  # noqa: BLE001
             status = ExecutionStatus.FAILED
             error_msg = str(ex)
             job_info["failed_runs"] += 1
@@ -231,7 +231,7 @@ class DistributedScheduler:
 
         return log.to_dict()
 
-    def trigger_scheduled_jobs(self) -> List[Dict[str, Any]]:
+    def trigger_scheduled_jobs(self) -> list[dict[str, Any]]:
         """Evaluate all jobs ready for execution based on next_run timestamp."""
         results = []
         now = time.time()
@@ -241,7 +241,7 @@ class DistributedScheduler:
                 results.append(res)
         return results
 
-    def get_history(self, name: Optional[str] = None) -> List[Dict[str, Any]]:
+    def get_history(self, name: str | None = None) -> list[dict[str, Any]]:
         """Return execution audit history for all or specified job."""
         if name:
             return [l.to_dict() for l in self._history if l.job_name == name]
