@@ -1,9 +1,8 @@
 import time
-import pytest
+
 from cron.election import (
     InMemoryLeaseBackend,
     LeaderElectionCoordinator,
-    LeaseRecord,
     NodeRole,
 )
 
@@ -97,5 +96,5 @@ def test_fencing_token_strictly_monotonic():
         coord.step_down()
 
     # Each new term acquisition yields a strictly greater fencing token
-    for a, b in zip(tokens[:-1], tokens[1:]):
+    for a, b in zip(tokens[:-1], tokens[1:], strict=False):  # noqa: RUF007
         assert b > a

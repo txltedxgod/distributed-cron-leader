@@ -1,8 +1,9 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
 
-from cron.election import LeaderElectionCoordinator, NodeRole
+from cron.election import LeaderElectionCoordinator
 from cron.scheduler import DistributedScheduler
 
 app = FastAPI(
@@ -18,16 +19,16 @@ sched = DistributedScheduler(node_id="worker-01", coordinator=coordinator)
 class JobReq(BaseModel):
     name: str = Field(..., min_length=1, description="Unique job identifier")
     cron_expr: str = Field(..., min_length=1, description="5-field cron or interval macro (@hourly, @every 10s)")
-    timeout_sec: Optional[float] = Field(default=30.0, ge=1.0)
-    retry_limit: Optional[int] = Field(default=3, ge=0)
+    timeout_sec: float | None = Field(default=30.0, ge=1.0)
+    retry_limit: int | None = Field(default=3, ge=0)
 
 
 class JobTriggerReq(BaseModel):
-    force: Optional[bool] = Field(default=False, description="Bypass leader check and slot deduplication")
+    force: bool | None = Field(default=False, description="Bypass leader check and slot deduplication")
 
 
 @app.get("/healthz", tags=["Health"])
-def health_check() -> Dict[str, Any]:
+def health_check() -> dict[str, Any]:
     """Kubernetes liveness and readiness health probe."""
     return {
         "status": "healthy",
@@ -40,7 +41,7 @@ def health_check() -> Dict[str, Any]:
 
 
 @app.get("/api/v1/cluster/status", tags=["Cluster"])
-def cluster_status() -> Dict[str, Any]:
+def cluster_status() -> dict[str, Any]:
     """Retrieve cluster leader election lease and node status."""
     return {
         "node_id": sched.node_id,
@@ -54,7 +55,7 @@ def cluster_status() -> Dict[str, Any]:
 
 
 @app.post("/api/v1/jobs", tags=["Jobs"], status_code=status.HTTP_201_CREATED)
-def add_job(req: JobReq) -> Dict[str, Any]:
+def add_job(req: JobReq) -> dict[str, Any]:
     """Schedule a new distributed cron job."""
     return sched.schedule_job(
         name=req.name,
@@ -65,13 +66,13 @@ def add_job(req: JobReq) -> Dict[str, Any]:
 
 
 @app.get("/api/v1/jobs", tags=["Jobs"])
-def list_jobs() -> Dict[str, Any]:
+def list_jobs() -> dict[str, Any]:
     """List all registered jobs and their next scheduled execution times."""
     return {"jobs": sched.jobs, "count": len(sched.jobs)}
 
 
 @app.post("/api/v1/jobs/{name}/trigger", tags=["Jobs"])
-def trigger_job(name: str, req: Optional[JobTriggerReq] = None) -> Dict[str, Any]:
+def trigger_job(name: str, req: JobTriggerReq | None = None) -> dict[str, Any]:
     """Manually trigger a job execution with exactly-once deduplication."""
     force = req.force if req else False
     try:
@@ -81,7 +82,7 @@ def trigger_job(name: str, req: Optional[JobTriggerReq] = None) -> Dict[str, Any
 
 
 @app.get("/api/v1/jobs/{name}/history", tags=["Jobs"])
-def get_job_history(name: str) -> Dict[str, Any]:
+def get_job_history(name: str) -> dict[str, Any]:
     """Retrieve execution history logs for a specific job."""
     if name not in sched.jobs and not sched.get_history(name):
         raise HTTPException(status_code=404, detail=f"Job '{name}' not found")
@@ -90,7 +91,7 @@ def get_job_history(name: str) -> Dict[str, Any]:
 
 
 @app.delete("/api/v1/jobs/{name}", tags=["Jobs"])
-def delete_job(name: str) -> Dict[str, Any]:
+def delete_job(name: str) -> dict[str, Any]:
     """Cancel and remove a job from the distributed scheduler."""
     if not sched.cancel_job(name):
         raise HTTPException(status_code=404, detail=f"Job '{name}' not found")
